@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import type { User } from "../types";
 import { mockUsers } from "../data/mockData";
+import { api } from "../services/api";
 
 interface AuthState {
   user: User | null;
@@ -47,45 +48,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login: AuthState["login"] = async (email, password) => {
-    await new Promise((r) => setTimeout(r, 450));
     if (!password || password.length < 4) {
       return { ok: false, message: "Password must be at least 4 characters." };
     }
-    const normalized = email.trim().toLowerCase();
-    let match = mockUsers.find((u) => u.email.toLowerCase() === normalized);
-    if (!match) {
-      // Treat any non-matching as the primary demo user (convenient for reviewers)
-      match = mockUsers[0];
+    try {
+      const response = await api.post("/auth/login", { email });
+      const backendUser = response.data;
+      persist(backendUser);
+      return { ok: true };
+    } catch (err: any) {
+      console.warn("Backend API login failed. Falling back to local state:", err);
+      const normalized = email.trim().toLowerCase();
+      let match = mockUsers.find((u) => u.email.toLowerCase() === normalized);
+      if (!match) {
+        // Treat any non-matching as the primary demo user (convenient for reviewers)
+        match = mockUsers[0];
+      }
+      persist(match);
+      return { ok: true };
     }
-    persist(match);
-    return { ok: true };
   };
 
   const register: AuthState["register"] = async (name, email, password) => {
-    await new Promise((r) => setTimeout(r, 450));
     if (!name.trim()) return { ok: false, message: "Name is required." };
     if (!/^\S+@\S+\.\S+$/.test(email))
       return { ok: false, message: "Please enter a valid email." };
     if (password.length < 6)
       return { ok: false, message: "Password must be at least 6 characters." };
 
-    const newUser: User = {
-      id: Date.now(),
-      name: name.trim(),
-      email: email.trim(),
-      created_at: new Date().toISOString(),
-      bio: "Welcome to Flowboard!",
-    };
-    persist(newUser);
-    return { ok: true };
+    try {
+      const response = await api.post("/auth/register", { name, email });
+      const backendUser = response.data;
+      persist(backendUser);
+      return { ok: true };
+    } catch (err: any) {
+      console.warn("Backend API register failed. Falling back to local state:", err);
+      const newUser: User = {
+        id: Date.now(),
+        name: name.trim(),
+        email: email.trim(),
+        created_at: new Date().toISOString(),
+        bio: "Welcome to Flowboard!",
+      };
+      persist(newUser);
+      return { ok: true };
+    }
   };
 
   const logout = () => persist(null);
 
-  const updateUser: AuthState["updateUser"] = (patch) => {
+  const updateUser: AuthState["updateUser"] = async (patch) => {
     if (!user) return;
     const updated = { ...user, ...patch };
     persist(updated);
+
+    try {
+      await api.post("/auth/update", {
+        id: user.id,
+        name: updated.name,
+        email: updated.email,
+        bio: updated.bio
+      });
+    } catch (err) {
+      console.warn("Backend API profile update failed (using local storage state):", err);
+    }
   };
 
   return (

@@ -2,7 +2,14 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
+const connectDB = require("./config/db");
+
+// Import Routes
 const aiRoutes = require("./routes/ai.routes");
+const authRoutes = require("./routes/auth.routes");
+const projectRoutes = require("./routes/project.routes");
+const taskRoutes = require("./routes/task.routes");
+const workspaceRoutes = require("./routes/workspace.routes");
 
 const app = express();
 const server = http.createServer(app);
@@ -12,6 +19,9 @@ const io = new Server(server, {
     methods: ["GET", "POST"],
   },
 });
+
+// Connect to Database
+connectDB();
 
 // Configure CORS and parser middlewares
 app.use(cors());
@@ -25,6 +35,10 @@ app.use((req, res, next) => {
 
 // Mount Routes
 app.use("/api/ai", aiRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/projects", projectRoutes);
+app.use("/api/tasks", taskRoutes);
+app.use("/api/workspace", workspaceRoutes);
 
 // Socket.io Events Setup
 io.on("connection", (socket) => {
