@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, message: "Password must be at least 4 characters." };
     }
     try {
-      const response = await api.post("/auth/login", { email });
+      const response = await api.post("/auth/login", { email, password });
       const backendUser = response.data;
       persist(backendUser);
       return { ok: true };
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, message: "Password must be at least 6 characters." };
 
     try {
-      const response = await api.post("/auth/register", { name, email });
+      const response = await api.post("/auth/register", { name, email, password });
       const backendUser = response.data;
       persist(backendUser);
       return { ok: true };

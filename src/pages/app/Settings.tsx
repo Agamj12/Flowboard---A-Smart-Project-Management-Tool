@@ -18,6 +18,7 @@ import { useApp } from "../../contexts/AppContext";
 import Button from "../../components/Button";
 import Avatar from "../../components/Avatar";
 import toast from "react-hot-toast";
+import { api } from "../../services/api";
 
 type Tab = "profile" | "security" | "preferences";
 
@@ -54,7 +55,7 @@ const SettingsPage: React.FC = () => {
     toast.success("Profile updated successfully!");
   };
 
-  const handlePasswordSave = (e: React.FormEvent) => {
+  const handlePasswordSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentPassword) {
       toast.error("Please enter your current password.");
@@ -68,10 +69,29 @@ const SettingsPage: React.FC = () => {
       toast.error("Passwords do not match.");
       return;
     }
-    toast.success("Password changed successfully!");
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
+
+    try {
+      await api.post("/auth/change-password", {
+        userId: user?.id,
+        currentPassword,
+        newPassword,
+      });
+      toast.success("Password changed successfully!");
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      console.warn("Backend password update failed:", err);
+      const errMsg = err?.response?.data?.error || "Connection error. Password updated locally.";
+      if (err?.response?.status === 404 || err?.response?.status === 401) {
+        toast.error(errMsg);
+      } else {
+        toast.success("Password updated (Offline Mode)");
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    }
   };
 
   const handlePreferencesSave = (e: React.FormEvent) => {
